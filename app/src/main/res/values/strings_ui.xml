@@ -723,4 +723,4 @@
     <string name="weekday_saturday">Saturday</string>
     <string name="progress_style_circle">Circle</string>
     <string name="progress_style_horizontal">Horizontal</string>
-</resources>
+    <string name="jetpack_compose_manager_title">Jetpack Compose</string>\n    <string name="jetpack_compose_manager_description">Manage Jetpack Compose dependencies for this project.</string>\n</resources>

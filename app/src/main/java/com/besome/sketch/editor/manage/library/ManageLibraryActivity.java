@@ -420,6 +420,20 @@ public class ManageLibraryActivity extends BaseAppCompatActivity implements View
         addLibraryItem(new ProjectLibraryBean(ProjectLibraryBean.PROJECT_LIB_TYPE_LOCAL_LIB), externalCategory);
         addLibraryItem(new ProjectLibraryBean(ProjectLibraryBean.PROJECT_LIB_TYPE_NATIVE_LIB), externalCategory, false);
 
+        LibraryCategoryView composeCategory = addCategoryItem(getString(R.string.jetpack_compose_manager_title));
+        LibraryItemView composeItem = new LibraryItemView(this);
+        composeItem.icon.setImageResource(R.drawable.ic_mtrl_code);
+        composeItem.title.setText(R.string.jetpack_compose_manager_title);
+        composeItem.description.setText(R.string.jetpack_compose_manager_description);
+        composeItem.enabled.setVisibility(View.GONE);
+        composeItem.showDivider(false);
+        composeItem.setOnClickListener(v -> {
+            Intent intent = new Intent(this, dev.aldi.sayuti.editor.manage.JetpackComposeManagerActivity.class);
+            intent.putExtra("sc_id", sc_id);
+            startActivity(intent);
+        });
+        composeCategory.addLibraryItem(composeItem, false);
+
         LibraryCategoryView advancedCategory = addCategoryItem(getString(R.string.manage_library_category_advanced));
         addCustomLibraryItem(ProjectLibraryBean.PROJECT_LIB_TYPE_EXCLUDE_BUILTIN_LIBRARIES, advancedCategory, false);
     }

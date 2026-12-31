@@ -194,6 +194,9 @@
             android:name="com.besome.sketch.editor.manage.library.googlemap.ManageGoogleMapActivity"
             android:configChanges="orientation|screenSize" />
         <activity
+            android:name="dev.aldi.sayuti.editor.manage.JetpackComposeManagerActivity"
+            android:configChanges="orientation|screenSize" />
+        <activity
             android:name="dev.aldi.sayuti.editor.manage.ManageLocalLibraryActivity"
             android:configChanges="orientation|screenSize" />
         <activity

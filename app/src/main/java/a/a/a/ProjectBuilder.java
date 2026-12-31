@@ -1145,8 +1145,20 @@ public class ProjectBuilder {
                 + ", optimize=" + proguard.isOptimizeEnabled()
                 + ", fullModeLibs=" + fullModeLibs);
         try {
+            File r8DexDirectory = new File(yq.binDirectoryPath, "dex");
+            FileUtil.deleteFile(r8DexDirectory.getAbsolutePath());
+            if (!r8DexDirectory.mkdirs() && !r8DexDirectory.isDirectory()) {
+                throw new IOException("Failed to prepare R8 DEX output directory: " + r8DexDirectory);
+            }
+
             JarBuilder.INSTANCE.generateJar(new File(yq.compiledClassesPath));
             new R8Compiler(new ArrayList<>(rules), config.toArray(new String[0]), getProguardClasspath().split(":"), jars.toArray(new String[0]), settings.getMinSdkVersion(), yq, buildAppBundle).compile();
+
+            List<String> r8DexFiles = FileUtil.listFiles(r8DexDirectory.getAbsolutePath(), "dex");
+            if (r8DexFiles.isEmpty()) {
+                throw new IOException("R8 completed without producing any DEX files");
+            }
+            LogUtil.d(TAG, "R8 output validation passed: " + r8DexFiles);
         } catch (Exception | OutOfMemoryError | StackOverflowError e) {
             logShrinkerTelemetry("r8_failure");
             try {

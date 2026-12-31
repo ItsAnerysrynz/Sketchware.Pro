@@ -96,6 +96,10 @@ public class LibraryDownloaderDialogFragment extends BottomSheetDialogFragment {
         buildSettings = (BuildSettings) getArguments().getSerializable("buildSettings");
         localLibFile = getArguments().getString("localLibFile");
         minSdk = getArguments().getInt("minSdk", 21);
+        String presetDependency = getArguments().getString("dependency");
+        if (presetDependency != null) {
+            binding.dependencyInput.setText(presetDependency);
+        }
 
         binding.btnDownload.setOnClickListener(v -> initDownloadFlow());
 
