@@ -34,7 +34,7 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
     };
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
+    public void onCreate(Bundle savedInstanceState) {
         enableEdgeToEdgeNoContrast();
         super.onCreate(savedInstanceState);
         binding = ActivityJetpackComposeManagerBinding.inflate(getLayoutInflater());
@@ -68,7 +68,7 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
     }
 
     @Override
-    protected void onResume() {
+    public void onResume() {
         super.onResume();
         if (binding != null && scId != null) refreshSwitches();
     }
