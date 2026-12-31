@@ -99,13 +99,21 @@ configurations {
 
 def composeCompilerPluginAssets = layout.buildDirectory.dir("generated/composeCompilerPluginAssets")
 
+def prepareComposeCompilerPluginAssets = tasks.register("prepareComposeCompilerPluginAssets", Sync) {
+	from(configurations.composeCompilerPlugin) {
+		into("kotlin")
+		rename { "compose-compiler-plugin.jar" }
+	}
+	into(composeCompilerPluginAssets)
+}
+
 androidComponents {
-    onVariants(selector().all()) { variant ->
-        variant.sources.assets.addGeneratedDirectory(
-            tasks.named("prepareComposeCompilerPluginAssets"),
-            { it.outputDir }
-        )
-    }
+	onVariants(selector().all()) { variant ->
+		variant.sources.assets.addGeneratedSourceDirectory(
+			prepareComposeCompilerPluginAssets,
+			{ it.destinationDirectory }
+		)
+	}
 }
 
 tasks.register("prepareComposeCompilerPluginAssets", Sync) {
