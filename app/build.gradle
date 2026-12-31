@@ -94,16 +94,25 @@ configurations.configureEach { configuration ->
 }
 
 configurations {
-    composeCompilerPlugin
+	composeCompilerPlugin {
+		canBeConsumed = false
+		canBeResolved = true
+	}
 }
 
-def composeCompilerPluginAssets = layout.buildDirectory.dir("generated/composeCompilerPluginAssets")
+def composeCompilerPluginAssets = layout.buildDirectory.dir(
+	"generated/composeCompilerPluginAssets"
+)
 
-def prepareComposeCompilerPluginAssets = tasks.register("prepareComposeCompilerPluginAssets", Sync) {
+def prepareComposeCompilerPluginAssets = tasks.register(
+	"prepareComposeCompilerPluginAssets",
+	Sync
+) {
 	from(configurations.composeCompilerPlugin) {
 		into("kotlin")
 		rename { "compose-compiler-plugin.jar" }
 	}
+
 	into(composeCompilerPluginAssets)
 }
 
@@ -111,20 +120,9 @@ androidComponents {
 	onVariants(selector().all()) { variant ->
 		variant.sources.assets.addGeneratedSourceDirectory(
 			prepareComposeCompilerPluginAssets,
-			{ it.destinationDirectory }
+			{ task -> task.destinationDirectory }
 		)
 	}
-}
-
-tasks.register("prepareComposeCompilerPluginAssets", Sync) {
-    from(configurations.composeCompilerPlugin)
-    into(composeCompilerPluginAssets.map { it.dir("kotlin") })
-    rename { "compose-compiler-plugin.jar" }
-    outputs.dir(composeCompilerPluginAssets)
-}
-
-tasks.named("preBuild").configure {
-    dependsOn("prepareComposeCompilerPluginAssets")
 }
 
 dependencies {
@@ -194,4 +192,3 @@ dependencies {
 }
 
 apply from: "$rootDir/gradle/custom-tasks.gradle"
-
