@@ -188,6 +188,11 @@ public class ManageLocalLibraryActivity extends BaseAppCompatActivity {
             return false;
         });
 
+        binding.composeRuntimeButton.setOnClickListener(v -> openComposeDependency("androidx.compose.runtime:runtime:1.8.3"));
+        binding.composeUiButton.setOnClickListener(v -> openComposeDependency("androidx.compose.ui:ui:1.8.3"));
+        binding.composeFoundationButton.setOnClickListener(v -> openComposeDependency("androidx.compose.foundation:foundation:1.8.3"));
+        binding.composeMaterialButton.setOnClickListener(v -> openComposeDependency("androidx.compose.material:material:1.8.3"));
+
         binding.downloadLibraryButton.setOnClickListener(v -> {
             if (getSupportFragmentManager().findFragmentByTag("library_downloader_dialog") != null) {
                 return;
@@ -238,6 +243,22 @@ public class ManageLocalLibraryActivity extends BaseAppCompatActivity {
                 }
             }
         });
+    }
+
+    private void openComposeDependency(String dependency) {
+        if (getSupportFragmentManager().findFragmentByTag("library_downloader_dialog") != null) return;
+
+        Bundle bundle = new Bundle();
+        bundle.putBoolean("notAssociatedWithProject", notAssociatedWithProject);
+        bundle.putSerializable("buildSettings", buildSettings);
+        bundle.putString("localLibFile", getLocalLibFile(scId).getAbsolutePath());
+        bundle.putInt("minSdk", new ProjectSettings(scId).getMinSdkVersion());
+        bundle.putString("dependency", dependency);
+
+        LibraryDownloaderDialogFragment fragment = new LibraryDownloaderDialogFragment();
+        fragment.setArguments(bundle);
+        fragment.setOnLibraryDownloadedTask(this::runLoadLocalLibrariesTask);
+        fragment.show(getSupportFragmentManager(), "library_downloader_dialog");
     }
 
     private void runLoadLocalLibrariesTask() {

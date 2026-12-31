@@ -40,6 +40,8 @@ class KotlinCompiler(
 
         val arguments = filesToCompile.map { it.absolutePath }
 
+        KotlinCompilerBridge.prepareComposeCompilerPlugin(workspace)
+
         val compiler = K2JVMCompiler()
         val collector = DiagnosticCollector()
         val plugins = getCompilerPlugins(workspace).map(File::getAbsolutePath).toTypedArray()

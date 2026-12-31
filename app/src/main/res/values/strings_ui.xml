@@ -348,6 +348,7 @@
     <string name="library_downloader_invalid_scope">Invalid scope: %1$s</string>
     <string name="library_downloader_library_downloaded">Library downloaded successfully</string>
     <string name="library_downloader_version_not_available">Version not available</string>
+    <string name="library_downloader_install_compose">Install Jetpack Compose (1.8.3)</string>
     <string name="local_library_library_in_use_warning">This library \"%1$s\" already used in your project, removing it may break your project\nDo you want to continue removing it?</string>
     <string name="log_reader_copied_to_clipboard">Copied to clipboard</string>
     <string name="log_reader_filter_by_package_name_message">For multiple package names, separate them with a comma (,).</string>

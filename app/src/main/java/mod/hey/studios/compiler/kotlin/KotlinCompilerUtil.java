@@ -3,7 +3,6 @@ package mod.hey.studios.compiler.kotlin;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 
 import a.a.a.ProjectBuilder;
@@ -59,24 +58,19 @@ public class KotlinCompilerUtil {
         return mFilesToCompile;
     }
 
-    /**
-     * Returns a list of available kotlin compiler plugins (.jar)
-     * found in `/.sketchware/data/xxx/files/kt_plugins` dir.
-     */
     static List<File> getCompilerPlugins(yq workspace) {
         String scId = workspace.sc_id;
 
         File pluginDir = new File(new FilePathUtil().getPathKotlinCompilerPlugins(scId));
-        if (!pluginDir.exists()) {
-            return Collections.emptyList();
-        }
-
         File[] children = pluginDir.listFiles(c -> c.getName().endsWith(".jar"));
-        if (children == null) {
-            return Collections.emptyList();
+        List<File> plugins = children == null
+                ? new ArrayList<>()
+                : new ArrayList<>(Arrays.asList(children));
+        File composeCompilerPlugin = new File(workspace.binDirectoryPath, "compose-compiler-plugin.jar");
+        if (composeCompilerPlugin.isFile()) {
+            plugins.add(composeCompilerPlugin);
         }
-
-        return new ArrayList<>(Arrays.asList(children));
+        return plugins;
     }
 
     private static List<File> getSourceFiles(File dir) {

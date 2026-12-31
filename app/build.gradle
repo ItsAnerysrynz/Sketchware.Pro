@@ -93,7 +93,26 @@ configurations.configureEach { configuration ->
     }
 }
 
+configurations {
+    composeCompilerPlugin
+}
+
+def composeCompilerPluginAssets = layout.buildDirectory.dir("generated/composeCompilerPluginAssets")
+android.sourceSets.main.assets.srcDir(composeCompilerPluginAssets)
+
+tasks.register("prepareComposeCompilerPluginAssets", Sync) {
+    from(configurations.composeCompilerPlugin)
+    into(composeCompilerPluginAssets.map { it.dir("kotlin") })
+    rename { "compose-compiler-plugin.jar" }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn("prepareComposeCompilerPluginAssets")
+}
+
 dependencies {
+    composeCompilerPlugin("org.jetbrains.kotlin:kotlin-compose-compiler-plugin-embeddable:${libs.versions.kotlinCompiler.get()}")
+
     implementation fileTree(dir: "libs", include: ["*.jar", "*.aar"])
 
     implementation libs.bundles.ui
