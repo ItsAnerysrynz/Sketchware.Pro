@@ -1,10 +1,71 @@
 import org.gradle.api.attributes.java.TargetJvmEnvironment
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.TaskAction
+
+import java.util.zip.ZipOutputStream
+import java.util.zip.ZipEntry
 
 def secrets = System.getenv("GOOGLE_SERVICES_JSON")
 
 apply plugin: "com.android.application"
 apply plugin: "com.google.gms.google-services"
 apply plugin: "com.google.firebase.crashlytics"
+
+abstract class PrepareJetpackComposeLibraryAssets extends DefaultTask {
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDirectory()
+
+    @InputFiles
+    abstract ConfigurableFileCollection getComposeLibraries()
+
+    @TaskAction
+    void generate() {
+        def outputDirectory = outputDirectory.get().asFile
+        outputDirectory.mkdirs()
+
+        def outputFile = new File(outputDirectory, "jetpack-compose-libraries.zip")
+        outputFile.delete()
+
+        def rows = []
+        def artifacts = new LinkedHashMap<String, File>()
+
+        project.ext.composeLibraryConfigurations.each { rootCoordinate, configuration ->
+            configuration.incoming.artifacts.artifacts.each { resolved ->
+                def id = resolved.id.componentIdentifier
+
+                if (!(id instanceof ModuleComponentIdentifier)) return
+
+                def extension = resolved.file.name.substringAfterLast(".")
+
+                if (!(extension in ["aar", "jar"])) return
+
+                def entryName = "artifacts/${id.group.replace('.', '_')}-${id.module}-${id.version}.${extension}"
+
+                artifacts.put(entryName, resolved.file)
+
+                rows.add("${rootCoordinate}\t${id.group}\t${id.module}\t${id.version}\t${extension}\t${entryName}")
+            }
+        }
+
+        new ZipOutputStream(new FileOutputStream(outputFile)).withCloseable { output ->
+            artifacts.each { entryName, file ->
+                output.putNextEntry(new ZipEntry(entryName))
+                file.withInputStream { it.transferTo(output) }
+                output.closeEntry()
+            }
+
+            output.putNextEntry(new ZipEntry("META-INF/compose-libraries.tsv"))
+            output.write(rows.unique().join("\n").getBytes("UTF-8"))
+            output.closeEntry()
+        }
+    }
+}
 
 android {
     compileSdk = 37
@@ -24,14 +85,16 @@ android {
         versionName = "v7.1.0" // x-release-please-version
 
         buildConfigField("String", "GIT_HASH", "\"${gitCommitHash}\"")
-
         buildConfigField("String", "SKETCHUB_API_KEY", "\"${System.getenv("SKETCHUB_API_KEY")}\"")
     }
 
     buildTypes {
         release {
             minifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             signingConfig = signingConfigs.debug
         }
     }
@@ -62,7 +125,6 @@ android {
         buildConfig = true
     }
 
-
     lint {
         checkReleaseBuilds = false
         abortOnError = false
@@ -82,9 +144,9 @@ configurations.configureEach { configuration ->
         configuration.exclude group: "xmlpull", module: "xmlpull"
         configuration.exclude group: "net.sf.kxml", module: "kxml2"
     }
-    // bundletool is compiled against guava-jre (where Predicate extends java.util.function.Predicate);
-    // without preferring jreRuntimeElements, guava-android wins and throws IncompatibleClassChangeError at runtime.
+
     configuration.resolutionStrategy.force "com.google.guava:guava:33.6.0-jre"
+
     configuration.resolutionStrategy.capabilitiesResolution.withCapability("com.google.guava:guava") {
         def jre = candidates.find { it.variantName.startsWith("jre") }
         if (jre != null) {
@@ -98,36 +160,56 @@ configurations {
         canBeConsumed = false
         canBeResolved = true
     }
+
     composeCompilerIntellij {
         canBeConsumed = false
         canBeResolved = true
         transitive = false
     }
+
     composeRuntimeLibraries {
         canBeConsumed = false
         canBeResolved = true
     }
+
     composeUiLibraries {
         canBeConsumed = false
         canBeResolved = true
     }
+
     composeFoundationLibraries {
         canBeConsumed = false
         canBeResolved = true
     }
+
     composeMaterialLibraries {
         canBeConsumed = false
         canBeResolved = true
     }
 }
 
-[configurations.composeRuntimeLibraries, configurations.composeUiLibraries,
- configurations.composeFoundationLibraries, configurations.composeMaterialLibraries].each { configuration ->
+[
+    configurations.composeRuntimeLibraries,
+    configurations.composeUiLibraries,
+    configurations.composeFoundationLibraries,
+    configurations.composeMaterialLibraries
+].each { configuration ->
     configuration.attributes {
-        attribute(org.gradle.api.attributes.Usage.USAGE_ATTRIBUTE,
-                objects.named(org.gradle.api.attributes.Usage, org.gradle.api.attributes.Usage.JAVA_RUNTIME))
-        attribute(org.gradle.api.attributes.Category.CATEGORY_ATTRIBUTE,
-                objects.named(org.gradle.api.attributes.Category, org.gradle.api.attributes.Category.LIBRARY))
+        attribute(
+            org.gradle.api.attributes.Usage.USAGE_ATTRIBUTE,
+            objects.named(
+                org.gradle.api.attributes.Usage,
+                org.gradle.api.attributes.Usage.JAVA_RUNTIME
+            )
+        )
+
+        attribute(
+            org.gradle.api.attributes.Category.CATEGORY_ATTRIBUTE,
+            objects.named(
+                org.gradle.api.attributes.Category,
+                org.gradle.api.attributes.Category.LIBRARY
+            )
+        )
     }
 }
 
@@ -150,23 +232,36 @@ def prepareComposeCompilerPluginAssets = tasks.register(
     doLast {
         def compilerJar = configurations.composeCompilerIntellij.singleFile
         def intellijJar = new File(destinationDir, "kotlin/compose-compiler-intellij.jar")
+
         intellijJar.parentFile.mkdirs()
 
         new java.util.zip.ZipFile(compilerJar).withCloseable { input ->
             new java.util.zip.ZipOutputStream(new FileOutputStream(intellijJar)).withCloseable { output ->
                 def entries = input.entries()
+
                 while (entries.hasMoreElements()) {
                     def entry = entries.nextElement()
-                    if (!entry.directory && entry.name.startsWith("org/jetbrains/kotlin/com/intellij/") && entry.name.endsWith(".class")) {
+
+                    if (!entry.directory &&
+                        entry.name.startsWith("org/jetbrains/kotlin/com/intellij/") &&
+                        entry.name.endsWith(".class")) {
+
                         output.putNextEntry(new java.util.zip.ZipEntry(entry.name))
-                        input.getInputStream(entry).withCloseable { stream -> stream.transferTo(output) }
+
+                        input.getInputStream(entry).withCloseable { stream ->
+                            stream.transferTo(output)
+                        }
+
                         output.closeEntry()
                     }
                 }
             }
         }
+
         if (intellijJar.length() == 0) {
-            throw new GradleException("Kotlin compiler embeddable artifact contains no relocated IntelliJ classes")
+            throw new GradleException(
+                "Kotlin compiler embeddable artifact contains no relocated IntelliJ classes"
+            )
         }
     }
 
@@ -180,43 +275,17 @@ def composeLibraryConfigurations = [
     "androidx.compose.material:material:1.8.3": configurations.composeMaterialLibraries
 ]
 
-def composeLibraryAssetsDirectory = layout.buildDirectory.dir("generated/jetpackComposeAssets")
-def prepareJetpackComposeLibraryAssets = tasks.register("prepareJetpackComposeLibraryAssets") {
-    inputs.files(composeLibraryConfigurations.values().collect { it })
-    outputs.dir(composeLibraryAssetsDirectory)
+ext.composeLibraryConfigurations = composeLibraryConfigurations
 
-    doLast {
-        def outputDirectory = composeLibraryAssetsDirectory.get().asFile
-        outputDirectory.mkdirs()
-        def outputFile = new File(outputDirectory, "jetpack-compose-libraries.zip")
-        outputFile.parentFile.mkdirs()
-        outputFile.delete()
+def prepareJetpackComposeLibraryAssets = tasks.register(
+    "prepareJetpackComposeLibraryAssets",
+    PrepareJetpackComposeLibraryAssets
+) {
+    outputDirectory.set(
+        layout.buildDirectory.dir("generated/jetpackComposeAssets")
+    )
 
-        def rows = []
-        def artifacts = new LinkedHashMap<String, File>()
-        composeLibraryConfigurations.each { rootCoordinate, configuration ->
-            configuration.incoming.artifacts.artifacts.each { resolved ->
-                def id = resolved.id.componentIdentifier
-                if (!(id instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier)) return
-                def extension = resolved.file.name.substringAfterLast(".")
-                if (!(extension in ["aar", "jar"])) return
-                def entryName = "artifacts/${id.group.replace('.', '_')}-${id.module}-${id.version}.${extension}"
-                artifacts.put(entryName, resolved.file)
-                rows.add("${rootCoordinate}\t${id.group}\t${id.module}\t${id.version}\t${extension}\t${entryName}")
-            }
-        }
-
-        new java.util.zip.ZipOutputStream(new FileOutputStream(outputFile)).withCloseable { output ->
-            artifacts.each { entryName, file ->
-                output.putNextEntry(new java.util.zip.ZipEntry(entryName))
-                file.withInputStream { it.transferTo(output) }
-                output.closeEntry()
-            }
-            output.putNextEntry(new java.util.zip.ZipEntry("META-INF/compose-libraries.tsv"))
-            output.write(rows.unique().join("\n").getBytes("UTF-8"))
-            output.closeEntry()
-        }
-    }
+    composeLibraries.from(composeLibraryConfigurations.values())
 }
 
 androidComponents {
@@ -225,16 +294,22 @@ androidComponents {
             prepareComposeCompilerPluginAssets,
             { task -> task.destinationDirectory }
         )
+
         variant.sources.assets.addGeneratedSourceDirectory(
             prepareJetpackComposeLibraryAssets,
-            { task -> composeLibraryAssetsDirectory }
+            { task -> task.outputDirectory }
         )
     }
 }
 
 dependencies {
-    composeCompilerPlugin("org.jetbrains.kotlin:kotlin-compose-compiler-plugin-embeddable:${libs.versions.kotlincForSketchware.get()}")
-    composeCompilerIntellij("org.jetbrains.kotlin:kotlin-compiler-embeddable:${libs.versions.kotlincForSketchware.get()}")
+    composeCompilerPlugin(
+        "org.jetbrains.kotlin:kotlin-compose-compiler-plugin-embeddable:${libs.versions.kotlincForSketchware.get()}"
+    )
+
+    composeCompilerIntellij(
+        "org.jetbrains.kotlin:kotlin-compiler-embeddable:${libs.versions.kotlincForSketchware.get()}"
+    )
 
     composeRuntimeLibraries("androidx.compose.runtime:runtime:1.8.3")
     composeUiLibraries("androidx.compose.ui:ui:1.8.3")
@@ -244,7 +319,6 @@ dependencies {
     implementation fileTree(dir: "libs", include: ["*.jar", "*.aar"])
 
     implementation libs.bundles.ui
-
     implementation libs.bundles.image
 
     implementation platform(libs.sora.editor)
@@ -253,6 +327,7 @@ dependencies {
     implementation libs.bundles.coil
 
     implementation libs.bundles.bundletool
+
     implementation(libs.sdklib) {
         exclude group: "com.intellij", module: "annotations"
     }
@@ -289,8 +364,13 @@ dependencies {
 
     implementation("com.google.guava:guava:33.6.0-jre") {
         attributes {
-            attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
-                    objects.named(TargetJvmEnvironment, TargetJvmEnvironment.STANDARD_JVM))
+            attribute(
+                TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
+                objects.named(
+                    TargetJvmEnvironment,
+                    TargetJvmEnvironment.STANDARD_JVM
+                )
+            )
         }
     }
 
