@@ -1,6 +1,5 @@
 package pro.sketchware.utility;
 
-import android.app.LocaleManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -45,8 +44,24 @@ public class LanguageManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             // AppCompatDelegate ignores the call on API 33+ while no activity exists yet,
             // so talk to the framework directly. The system persists this per-app locale.
-            context.getSystemService(LocaleManager.class).setApplicationLocales(LocaleList.forLanguageTags(language));
+            applyFrameworkLocales(context, language);
         } else {
+            AppCompatDelegate.setApplicationLocales(language.isEmpty()
+                    ? LocaleListCompat.getEmptyLocaleList()
+                    : LocaleListCompat.forLanguageTags(language));
+        }
+    }
+
+    private static void applyFrameworkLocales(Context context, String language) {
+        try {
+            Object localeManager = context.getSystemService("locale");
+            if (localeManager == null) {
+                throw new IllegalStateException("Locale service is unavailable");
+            }
+            localeManager.getClass()
+                    .getMethod("setApplicationLocales", LocaleList.class)
+                    .invoke(localeManager, LocaleList.forLanguageTags(language));
+        } catch (ReflectiveOperationException | RuntimeException e) {
             AppCompatDelegate.setApplicationLocales(language.isEmpty()
                     ? LocaleListCompat.getEmptyLocaleList()
                     : LocaleListCompat.forLanguageTags(language));
