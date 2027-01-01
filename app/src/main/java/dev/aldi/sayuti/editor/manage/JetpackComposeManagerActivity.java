@@ -49,7 +49,7 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
             "androidx.compose.material:material:1.8.3",
             "androidx.compose.material3:material3:1.4.0",
             "androidx.compose.material:material-icons-core:1.7.8",
-            "androidx.activity:activity-compose:1.11.0"
+            "androidx.activity:activity-compose:1.10.1"
     };
 
     private ActivityJetpackComposeManagerBinding binding;
