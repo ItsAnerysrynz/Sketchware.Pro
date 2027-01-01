@@ -169,7 +169,7 @@ configurations.configureEach { configuration ->
 			}
         } else if (details.requested.group == "androidx.core"
                 && details.requested.name in ["core", "core-ktx"]) {
-            details.useVersion("1.17.0")
+            details.useVersion("1.19.1")
         } else if (details.requested.group == "org.jetbrains.kotlin"
                 && details.requested.name.startsWith("kotlin-stdlib")) {
             details.useVersion("2.2.0")
