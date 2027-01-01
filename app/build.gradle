@@ -355,6 +355,12 @@ androidComponents {
 }
 
 dependencies {
+	constraints {
+		implementation("androidx.annotation:annotation-experimental:1.6.0") {
+			because "Use an existing annotation-experimental release"
+		}
+	}
+
     composeCompilerPlugin(
         "org.jetbrains.kotlin:kotlin-compose-compiler-plugin-embeddable:${libs.versions.kotlincForSketchware.get()}"
     )
