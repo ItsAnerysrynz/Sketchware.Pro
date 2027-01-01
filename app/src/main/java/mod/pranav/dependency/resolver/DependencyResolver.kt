@@ -41,7 +41,8 @@ class DependencyResolver(
         private val DEFAULT_REPOS = """
           |[
           |    {"url": "$GOOGLE_MAVEN_URL", "name": "Google Maven"},
-          |    {"url": "https://repo.maven.apache.org/maven2", "name": "Apache Maven"},
+          |    {"url": "https://repo.maven.apache.org/maven2", "name": "Maven Central"},
+          |    {"url": "https://maven-central.storage-download.googleapis.com/maven2", "name": "Maven Central (Google mirror)"},
           |    {"url": "https://maven.atlassian.com/content/repositories/atlassian-public", "name": "Atlassian"},
           |    {"url": "https://oss.sonatype.org/content/repositories/releases", "name": "Sonatype"},
           |    {"url": "https://repo.spring.io/plugins-release", "name": "Spring Plugins"},
@@ -70,15 +71,29 @@ class DependencyResolver(
         val googleMavenIndex = configuredRepositories.indexOfFirst {
             (it["url"] as? String)?.trimEnd('/') == GOOGLE_MAVEN_URL
         }
+        val mavenCentralMirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2"
+        var repositoriesChanged = false
+        val hasMavenCentralMirror = configuredRepositories.any {
+            (it["url"] as? String)?.trimEnd('/') == mavenCentralMirrorUrl
+        }
+        if (!hasMavenCentralMirror) {
+            configuredRepositories.add(
+                hashMapOf("url" to mavenCentralMirrorUrl, "name" to "Maven Central (Google mirror)")
+            )
+            repositoriesChanged = true
+        }
         if (googleMavenIndex < 0) {
             configuredRepositories.add(
                 0,
                 hashMapOf("url" to GOOGLE_MAVEN_URL, "name" to "Google Maven")
             )
-            repositoriesJson.writeText(Gson().toJson(configuredRepositories))
+            repositoriesChanged = true
         } else if (googleMavenIndex > 0) {
             val googleMaven = configuredRepositories.removeAt(googleMavenIndex)
             configuredRepositories.add(0, googleMaven)
+            repositoriesChanged = true
+        }
+        if (repositoriesChanged) {
             repositoriesJson.writeText(Gson().toJson(configuredRepositories))
         }
         repositories.clear()
