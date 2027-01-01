@@ -69,7 +69,7 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
     }
 
     @Override
-    protected void onDestroy() {
+    public void onDestroy() {
         installExecutor.shutdownNow();
         super.onDestroy();
     }
