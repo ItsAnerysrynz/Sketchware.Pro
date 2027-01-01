@@ -160,7 +160,7 @@ configurations.configureEach { configuration ->
         } else if (details.requested.group == "androidx.lifecycle") {
             details.useVersion("2.6.2")
         } else if (details.requested.group == "androidx.savedstate") {
-            details.useVersion("1.2.1")
+            details.useVersion("1.3.3")
         } else if (details.requested.group == "androidx.annotation") {
 			if (details.requested.name == "annotation-experimental") {
 				details.useVersion("1.6.0")
