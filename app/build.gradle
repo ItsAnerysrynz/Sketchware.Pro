@@ -94,39 +94,152 @@ configurations.configureEach { configuration ->
 }
 
 configurations {
-	composeCompilerPlugin {
-		canBeConsumed = false
-		canBeResolved = true
-	}
+    composeCompilerPlugin {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+    composeCompilerIntellij {
+        canBeConsumed = false
+        canBeResolved = true
+        transitive = false
+    }
+    composeRuntimeLibraries {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+    composeUiLibraries {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+    composeFoundationLibraries {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+    composeMaterialLibraries {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+}
+
+[configurations.composeRuntimeLibraries, configurations.composeUiLibraries,
+ configurations.composeFoundationLibraries, configurations.composeMaterialLibraries].each { configuration ->
+    configuration.attributes {
+        attribute(org.gradle.api.attributes.Usage.USAGE_ATTRIBUTE,
+                objects.named(org.gradle.api.attributes.Usage, org.gradle.api.attributes.Usage.JAVA_RUNTIME))
+        attribute(org.gradle.api.attributes.Category.CATEGORY_ATTRIBUTE,
+                objects.named(org.gradle.api.attributes.Category, org.gradle.api.attributes.Category.LIBRARY))
+    }
 }
 
 def composeCompilerPluginAssets = layout.buildDirectory.dir(
-	"generated/composeCompilerPluginAssets"
+    "generated/composeCompilerPluginAssets"
 )
 
 def prepareComposeCompilerPluginAssets = tasks.register(
-	"prepareComposeCompilerPluginAssets",
-	Sync
+    "prepareComposeCompilerPluginAssets",
+    Sync
 ) {
-	from(configurations.composeCompilerPlugin) {
-		into("kotlin")
-		rename { "compose-compiler-plugin.jar" }
-	}
+    dependsOn configurations.composeCompilerPlugin
+    dependsOn configurations.composeCompilerIntellij
 
-	into(composeCompilerPluginAssets)
+    from(configurations.composeCompilerPlugin) {
+        into("kotlin")
+        rename { "compose-compiler-plugin.jar" }
+    }
+
+    doLast {
+        def compilerJar = configurations.composeCompilerIntellij.singleFile
+        def intellijJar = new File(destinationDir, "kotlin/compose-compiler-intellij.jar")
+        intellijJar.parentFile.mkdirs()
+
+        new java.util.zip.ZipFile(compilerJar).withCloseable { input ->
+            new java.util.zip.ZipOutputStream(new FileOutputStream(intellijJar)).withCloseable { output ->
+                def entries = input.entries()
+                while (entries.hasMoreElements()) {
+                    def entry = entries.nextElement()
+                    if (!entry.directory && entry.name.startsWith("org/jetbrains/kotlin/com/intellij/") && entry.name.endsWith(".class")) {
+                        output.putNextEntry(new java.util.zip.ZipEntry(entry.name))
+                        input.getInputStream(entry).withCloseable { stream -> stream.transferTo(output) }
+                        output.closeEntry()
+                    }
+                }
+            }
+        }
+        if (intellijJar.length() == 0) {
+            throw new GradleException("Kotlin compiler embeddable artifact contains no relocated IntelliJ classes")
+        }
+    }
+
+    into(composeCompilerPluginAssets)
+}
+
+def composeLibraryConfigurations = [
+    "androidx.compose.runtime:runtime:1.8.3": configurations.composeRuntimeLibraries,
+    "androidx.compose.ui:ui:1.8.3": configurations.composeUiLibraries,
+    "androidx.compose.foundation:foundation:1.8.3": configurations.composeFoundationLibraries,
+    "androidx.compose.material:material:1.8.3": configurations.composeMaterialLibraries
+]
+
+def composeLibraryAssetsDirectory = layout.buildDirectory.dir("generated/jetpackComposeAssets")
+def prepareJetpackComposeLibraryAssets = tasks.register("prepareJetpackComposeLibraryAssets") {
+    inputs.files(composeLibraryConfigurations.values().collect { it })
+    outputs.dir(composeLibraryAssetsDirectory)
+
+    doLast {
+        def outputDirectory = composeLibraryAssetsDirectory.get().asFile
+        outputDirectory.mkdirs()
+        def outputFile = new File(outputDirectory, "jetpack-compose-libraries.zip")
+        outputFile.parentFile.mkdirs()
+        outputFile.delete()
+
+        def rows = []
+        def artifacts = new LinkedHashMap<String, File>()
+        composeLibraryConfigurations.each { rootCoordinate, configuration ->
+            configuration.incoming.artifacts.artifacts.each { resolved ->
+                def id = resolved.id.componentIdentifier
+                if (!(id instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier)) return
+                def extension = resolved.file.name.substringAfterLast(".")
+                if (!(extension in ["aar", "jar"])) return
+                def entryName = "artifacts/${id.group.replace('.', '_')}-${id.module}-${id.version}.${extension}"
+                artifacts.put(entryName, resolved.file)
+                rows.add("${rootCoordinate}\t${id.group}\t${id.module}\t${id.version}\t${extension}\t${entryName}")
+            }
+        }
+
+        new java.util.zip.ZipOutputStream(new FileOutputStream(outputFile)).withCloseable { output ->
+            artifacts.each { entryName, file ->
+                output.putNextEntry(new java.util.zip.ZipEntry(entryName))
+                file.withInputStream { it.transferTo(output) }
+                output.closeEntry()
+            }
+            output.putNextEntry(new java.util.zip.ZipEntry("META-INF/compose-libraries.tsv"))
+            output.write(rows.unique().join("\n").getBytes("UTF-8"))
+            output.closeEntry()
+        }
+    }
 }
 
 androidComponents {
-	onVariants(selector().all()) { variant ->
-		variant.sources.assets.addGeneratedSourceDirectory(
-			prepareComposeCompilerPluginAssets,
-			{ task -> task.destinationDirectory }
-		)
-	}
+    onVariants(selector().all()) { variant ->
+        variant.sources.assets.addGeneratedSourceDirectory(
+            prepareComposeCompilerPluginAssets,
+            { task -> task.destinationDirectory }
+        )
+        variant.sources.assets.addGeneratedSourceDirectory(
+            prepareJetpackComposeLibraryAssets,
+            { task -> composeLibraryAssetsDirectory }
+        )
+    }
 }
 
 dependencies {
     composeCompilerPlugin("org.jetbrains.kotlin:kotlin-compose-compiler-plugin-embeddable:${libs.versions.kotlincForSketchware.get()}")
+    composeCompilerIntellij("org.jetbrains.kotlin:kotlin-compiler-embeddable:${libs.versions.kotlincForSketchware.get()}")
+
+    composeRuntimeLibraries("androidx.compose.runtime:runtime:1.8.3")
+    composeUiLibraries("androidx.compose.ui:ui:1.8.3")
+    composeFoundationLibraries("androidx.compose.foundation:foundation:1.8.3")
+    composeMaterialLibraries("androidx.compose.material:material:1.8.3")
 
     implementation fileTree(dir: "libs", include: ["*.jar", "*.aar"])
 

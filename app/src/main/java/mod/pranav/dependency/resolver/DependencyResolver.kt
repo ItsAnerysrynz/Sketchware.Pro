@@ -17,6 +17,7 @@ import org.cosmic.ide.dependency.resolver.eventReciever
 import org.cosmic.ide.dependency.resolver.getArtifact
 import org.cosmic.ide.dependency.resolver.repositories
 import pro.sketchware.utility.FileUtil
+import pro.sketchware.SketchApplication
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
@@ -135,6 +136,101 @@ class DependencyResolver(
         open fun dexingFailed(artifact: Artifact, e: Exception) {}
         open fun invalidPackaging(artifact: Artifact) {}
         open fun onResolutionError(error: Exception) {}
+    }
+
+    /** Installs a dependency graph bundled in the APK without accessing a Maven repository. */
+    fun installBundledDependency(rootCoordinate: String): List<String> {
+        val assetName = "jetpack-compose-libraries.zip"
+        val rows = mutableListOf<List<String>>()
+        val artifacts = mutableListOf<List<String>>()
+        SketchApplication.getContext().assets.open(assetName).use { asset ->
+            java.util.zip.ZipInputStream(asset).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null) {
+                    if (entry.name == "META-INF/compose-libraries.tsv") {
+                        val manifest = zip.readBytes().toString(Charsets.UTF_8)
+                        manifest.lineSequence().filter { it.isNotBlank() }.forEach { line ->
+                            val columns = line.split('\t')
+                            if (columns.size == 6 && columns[0] == rootCoordinate) rows.add(columns)
+                        }
+                    }
+                    zip.closeEntry()
+                    entry = zip.nextEntry
+                }
+            }
+        }
+        if (rows.isEmpty()) throw IOException("Bundled Jetpack Compose dependency not found: $rootCoordinate")
+
+        val artifactEntries = rows.distinctBy { it[5] }
+        val downloadRoot = File(downloadPath)
+        if (!downloadRoot.exists() && !downloadRoot.mkdirs()) {
+            throw IOException("Unable to create local library directory: $downloadRoot")
+        }
+
+        val assetFile = File(SketchApplication.getContext().cacheDir, assetName)
+        if (!assetFile.isFile || assetFile.length() == 0L) {
+            SketchApplication.getContext().assets.open(assetName).use { input ->
+                assetFile.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+
+        java.util.zip.ZipFile(assetFile).use { bundle ->
+            for (row in artifactEntries) {
+                val artifactId = row[2]
+                val version = row[3]
+                val extension = row[4]
+                val entryName = row[5]
+                val directory = File(downloadRoot, "$artifactId-v$version-api$minApiLevel")
+                val jar = File(directory, "classes.jar")
+                if (!directory.exists() && !directory.mkdirs()) {
+                    throw IOException("Unable to create bundled library directory: $directory")
+                }
+                val cachedDex = File(directory, "classes.dex")
+                if (cachedDex.isFile && jar.isFile) {
+                    artifacts.add(listOf(artifactId, version, directory.absolutePath, jar.absolutePath))
+                    continue
+                }
+
+                if (extension == "aar") {
+                    val aar = File(directory, "classes.aar")
+                    bundle.getInputStream(bundle.getEntry(entryName) ?: throw IOException("Missing bundled artifact: $entryName")).use { input ->
+                        aar.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    unzip(aar.toPath())
+                    aar.delete()
+                    if (!jar.isFile) {
+                        java.util.jar.JarOutputStream(jar.outputStream()).use { }
+                    }
+                    val packageName = findPackageName(directory.absolutePath, row[1])
+                    File(directory, "config").writeText(packageName)
+                } else {
+                    bundle.getInputStream(bundle.getEntry(entryName) ?: throw IOException("Missing bundled artifact: $entryName")).use { input ->
+                        jar.outputStream().use { output -> input.copyTo(output) }
+                    }
+                }
+                artifacts.add(listOf(artifactId, version, directory.absolutePath, jar.absolutePath))
+            }
+        }
+
+        BuiltInLibraries.maybeExtractAndroidJar()
+        BuiltInLibraries.maybeExtractCoreLambdaStubsJar()
+        val libraryJars = listOf(
+            BuiltInLibraries.EXTRACTED_COMPILE_ASSETS_PATH.toPath().resolve("core-lambda-stubs.jar"),
+            Paths.get(buildSettings.getValue(
+                BuildSettings.SETTING_ANDROID_JAR_PATH,
+                BuiltInLibraries.EXTRACTED_COMPILE_ASSETS_PATH.resolve("android.jar").absolutePath
+            ))
+        )
+        val allJars = artifacts.map { Paths.get(it[3]) }.filter { Files.isRegularFile(it) }
+        val projectClasspath = buildSettings.getValue(BuildSettings.SETTING_CLASSPATH, "")
+            .split(":").filter { it.isNotBlank() }.map { Paths.get(it) }
+        for (jar in allJars) {
+            val dex = jar.parent.resolve("classes.dex")
+            if (Files.notExists(dex) && hasClassEntries(jar)) {
+                compileJar(jar, allJars.filter { it != jar } + projectClasspath, libraryJars)
+            }
+        }
+        return artifacts.map { "${it[0]}-v${it[1]}-api$minApiLevel" }.distinct()
     }
 
     fun resolveDependency(callback: DependencyResolverCallback) = runBlocking {
@@ -318,6 +414,12 @@ class DependencyResolver(
             // dirName, not the bare name: downloads/compilation write into -api<min> dirs
             // since the DEX cache split; the completion callback must name the same dirs.
             (listOf(dirName(dependency)) + dependency.getAllDependencies().map { dirName(it) }).distinct())
+    }
+
+    private fun hasClassEntries(jar: Path): Boolean {
+        return ZipFile(jar.toFile()).use { zip ->
+            zip.entries().asSequence().any { !it.isDirectory && it.name.endsWith(".class") }
+        }
     }
 
     private fun findPackageName(path: String, defaultValue: String): String {
