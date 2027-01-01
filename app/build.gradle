@@ -162,7 +162,11 @@ configurations.configureEach { configuration ->
         } else if (details.requested.group == "androidx.savedstate") {
             details.useVersion("1.2.1")
         } else if (details.requested.group == "androidx.annotation") {
-            details.useVersion("1.9.1")
+			if (details.requested.name == "annotation-experimental") {
+				details.useVersion("1.6.0")
+			} else {
+				details.useVersion("1.9.1")
+			}
         } else if (details.requested.group == "androidx.core"
                 && details.requested.name in ["core", "core-ktx"]) {
             details.useVersion("1.17.0")
@@ -355,12 +359,6 @@ androidComponents {
 }
 
 dependencies {
-	constraints {
-		implementation("androidx.annotation:annotation-experimental:1.6.0") {
-			because "Use an existing annotation-experimental release"
-		}
-	}
-
     composeCompilerPlugin(
         "org.jetbrains.kotlin:kotlin-compose-compiler-plugin-embeddable:${libs.versions.kotlincForSketchware.get()}"
     )
