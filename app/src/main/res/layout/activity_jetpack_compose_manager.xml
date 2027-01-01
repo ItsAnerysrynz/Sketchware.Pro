@@ -63,6 +63,26 @@
                 android:layout_height="wrap_content"
                 android:minHeight="64dp"
                 android:text="Compose Material" />
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/compose_material3"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="64dp"
+                android:text="Compose Material 3" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/compose_material_icons"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="64dp"
+                android:text="Compose Material Icons" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/compose_activity"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="64dp"
+                android:text="Compose Activity" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 </LinearLayout>

@@ -9,35 +9,56 @@ import android.os.Handler;
 import android.os.Looper;
 import android.widget.Toast;
 
+import a.a.a.ProjectBuilder;
+import a.a.a.yq;
+
 import com.besome.sketch.lib.base.BaseAppCompatActivity;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.gson.Gson;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 
 import mod.hey.studios.build.BuildSettings;
+import mod.jbk.build.BuiltInLibraries;
 import mod.hey.studios.project.ProjectSettings;
 import mod.pranav.dependency.resolver.DependencyResolver;
 import pro.sketchware.databinding.ActivityJetpackComposeManagerBinding;
 
 public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
-    private ActivityJetpackComposeManagerBinding binding;
-    private String scId;
-    private boolean systemLibraryManager;
-    private boolean updating;
-    private final ExecutorService installExecutor = Executors.newSingleThreadExecutor();
-    private final Handler mainHandler = new Handler(Looper.getMainLooper());
-
-    private static final String[] DEPENDENCIES = {
+    private static final String[] LEGACY_DEPENDENCIES = {
             "androidx.compose.runtime:runtime:1.8.3",
             "androidx.compose.ui:ui:1.8.3",
             "androidx.compose.foundation:foundation:1.8.3",
             "androidx.compose.material:material:1.8.3"
     };
+
+    private static final String[] DEPENDENCIES = {
+            "androidx.compose.runtime:runtime:1.9.0",
+            "androidx.compose.ui:ui:1.9.0",
+            "androidx.compose.foundation:foundation:1.9.0",
+            "androidx.compose.material:material:1.9.0",
+            "androidx.compose.material3:material3:1.4.0",
+            "androidx.compose.material:material-icons-core:1.9.0",
+            "androidx.activity:activity-compose:1.11.0"
+    };
+
+    private ActivityJetpackComposeManagerBinding binding;
+    private String scId;
+    private boolean systemLibraryManager;
+    private boolean updating;
+    private volatile boolean destroyed;
+    private final ExecutorService installExecutor = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -51,124 +72,216 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
             finish();
             return;
         }
+
         systemLibraryManager = "system".equals(scId);
         binding.toolbar.setNavigationOnClickListener(v -> finish());
 
-        MaterialSwitch[] switches = {
-                binding.composeRuntime, binding.composeUi,
-                binding.composeFoundation, binding.composeMaterial
-        };
-        for (int i = 0; i < switches.length; i++) {
-            switches[i].setEnabled(!systemLibraryManager);
-            switches[i].setOnCheckedChangeListener((button, checked) -> {
-                if (updating) return;
-                syncEnabledLibraries();
+        for (MaterialSwitch materialSwitch : getSwitches()) {
+            materialSwitch.setEnabled(!systemLibraryManager);
+            materialSwitch.setOnCheckedChangeListener((button, checked) -> {
+                if (!updating) syncEnabledLibraries();
             });
         }
         refreshSwitches();
     }
 
     @Override
-    public void onDestroy() {
-        installExecutor.shutdownNow();
-        super.onDestroy();
+    public void onResume() {
+        super.onResume();
+        if (binding != null && scId != null && !destroyed) refreshSwitches();
     }
 
     @Override
-    public void onResume() {
-        super.onResume();
-        if (binding != null && scId != null) refreshSwitches();
+    public void onDestroy() {
+        destroyed = true;
+        mainHandler.removeCallbacksAndMessages(null);
+        installExecutor.shutdownNow();
+        binding = null;
+        super.onDestroy();
+    }
+
+    private MaterialSwitch[] getSwitches() {
+        return new MaterialSwitch[]{
+                binding.composeRuntime,
+                binding.composeUi,
+                binding.composeFoundation,
+                binding.composeMaterial,
+                binding.composeMaterial3,
+                binding.composeMaterialIcons,
+                binding.composeActivity
+        };
     }
 
     private void refreshSwitches() {
+        if (!canUpdateUi()) return;
+
         ArrayList<HashMap<String, Object>> libraries = getLocalLibraries(scId);
         boolean[] enabled = new boolean[DEPENDENCIES.length];
+
         for (Map<String, Object> library : libraries) {
             Object dependency = library.get("dependency");
             Object roots = library.get("composeRoots");
             for (int i = 0; i < DEPENDENCIES.length; i++) {
-                if (dependency != null && DEPENDENCIES[i].equals(dependency.toString())) enabled[i] = true;
-                if (roots instanceof java.util.List && ((java.util.List<?>) roots).contains(DEPENDENCIES[i])) enabled[i] = true;
+                if (DEPENDENCIES[i].equals(dependency)) enabled[i] = true;
+                if (roots instanceof List && ((List<?>) roots).contains(DEPENDENCIES[i])) {
+                    enabled[i] = true;
+                }
             }
         }
+
         updating = true;
-        binding.composeRuntime.setChecked(enabled[0]);
-        binding.composeUi.setChecked(enabled[1]);
-        binding.composeFoundation.setChecked(enabled[2]);
-        binding.composeMaterial.setChecked(enabled[3]);
+        MaterialSwitch[] switches = getSwitches();
+        for (int i = 0; i < switches.length; i++) {
+            switches[i].setChecked(enabled[i]);
+        }
         updating = false;
     }
 
     private void syncEnabledLibraries() {
-        if (systemLibraryManager) return;
+        if (systemLibraryManager || !canUpdateUi()) return;
 
-        String[] enabledDependencies = new String[DEPENDENCIES.length];
-        boolean[] enabled = {
-                binding.composeRuntime.isChecked(), binding.composeUi.isChecked(),
-                binding.composeFoundation.isChecked(), binding.composeMaterial.isChecked()
-        };
-        int count = 0;
+        MaterialSwitch[] switches = getSwitches();
+        List<String> requested = new ArrayList<>();
         for (int i = 0; i < DEPENDENCIES.length; i++) {
-            if (enabled[i]) enabledDependencies[count++] = DEPENDENCIES[i];
+            if (switches[i].isChecked()) requested.add(DEPENDENCIES[i]);
         }
-        String[] requested = java.util.Arrays.copyOf(enabledDependencies, count);
         setSwitchesEnabled(false);
 
-        installExecutor.execute(() -> {
-            try {
-                ArrayList<HashMap<String, Object>> libraries = getLocalLibraries(scId);
-                libraries.removeIf(library -> {
-                    Object dependency = library.get("dependency");
-                    Object roots = library.get("composeRoots");
-                    return (dependency != null && java.util.Arrays.asList(DEPENDENCIES).contains(dependency.toString()))
-                            || roots instanceof java.util.List;
-                });
+        try {
+            installExecutor.execute(() -> updateLibraries(requested));
+        } catch (RejectedExecutionException ignored) {
+            setSwitchesEnabled(true);
+        }
+    }
 
-                Map<String, HashMap<String, Object>> installedLibraries = new java.util.LinkedHashMap<>();
-                for (String dependency : requested) {
-                    String[] coordinate = dependency.split(":");
-                    DependencyResolver resolver = new DependencyResolver(
-                            coordinate[0], coordinate[1], coordinate[2], false,
-                            new BuildSettings(scId), new ProjectSettings(scId).getMinSdkVersion()
-                    );
-                    for (String name : resolver.installBundledDependency(dependency)) {
-                        HashMap<String, Object> library = installedLibraries.get(name);
-                        if (library == null) {
-                            library = createLibraryMap(name, dependency);
-                            library.put("composeRoots", new ArrayList<String>());
-                            installedLibraries.put(name, library);
-                        }
-                        @SuppressWarnings("unchecked")
-                        ArrayList<String> roots = (ArrayList<String>) library.get("composeRoots");
-                        if (!roots.contains(dependency)) roots.add(dependency);
+    private void updateLibraries(List<String> requested) {
+        try {
+            BuiltInLibraries.extractCompileAssets();
+            yq workspace = new yq(getApplicationContext(), scId);
+            ProjectBuilder projectBuilder = new ProjectBuilder(getApplicationContext(), workspace);
+            projectBuilder.buildBuiltInLibraryInformation();
+            String projectClasspath = projectBuilder.getClasspath();
+
+            ArrayList<HashMap<String, Object>> libraries = getLocalLibraries(scId);
+            Map<String, HashMap<String, Object>> librariesByName = new LinkedHashMap<>();
+            Map<String, Boolean> installedRoots = new LinkedHashMap<>();
+            Set<String> staleComposeLibraries = new HashSet<>();
+
+            for (HashMap<String, Object> library : libraries) {
+                Object name = library.get("name");
+                if (name instanceof String) librariesByName.put((String) name, library);
+
+                List<String> roots = getManagedRoots(library);
+                roots.removeIf(root -> !requested.contains(root));
+                if (!roots.isEmpty()) {
+                    library.put("composeRoots", roots);
+                    Object dependency = library.get("dependency");
+                    if (!(dependency instanceof String) || !roots.contains(dependency)) {
+                        library.put("dependency", roots.get(0));
+                    }
+                    for (String root : roots) installedRoots.put(root, true);
+                } else {
+                    library.remove("composeRoots");
+                    Object dependency = library.get("dependency");
+                    if (dependency instanceof String && isManagedDependency((String) dependency)) {
+                        library.remove("dependency");
+                        if (name instanceof String) staleComposeLibraries.add((String) name);
                     }
                 }
-                libraries.addAll(installedLibraries.values());
-                rewriteLocalLibFile(scId, new Gson().toJson(libraries));
-                mainHandler.post(() -> {
-                    setSwitchesEnabled(true);
-                    refreshSwitches();
-                    Toast.makeText(this, "Jetpack Compose libraries updated", Toast.LENGTH_SHORT).show();
-                });
-            } catch (Exception error) {
-                mainHandler.post(() -> {
-                    setSwitchesEnabled(true);
-                    refreshSwitches();
-                    new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-                            .setTitle("Jetpack Compose")
-                            .setMessage(error.getMessage() == null ? error.toString() : error.getMessage())
-                            .setPositiveButton(android.R.string.ok, null)
-                            .show();
-                });
+            }
+
+            for (String dependency : requested) {
+                if (Boolean.TRUE.equals(installedRoots.get(dependency))) continue;
+
+                String[] coordinate = dependency.split(":");
+                DependencyResolver resolver = new DependencyResolver(
+                        coordinate[0],
+                        coordinate[1],
+                        coordinate[2],
+                        false,
+                        new BuildSettings(scId),
+                        new ProjectSettings(scId).getMinSdkVersion(),
+                        projectClasspath
+                );
+
+                for (String name : resolver.installBundledDependency(dependency)) {
+                    HashMap<String, Object> library = librariesByName.get(name);
+                    if (library == null) {
+                        library = createLibraryMap(name, dependency);
+                        librariesByName.put(name, library);
+                        libraries.add(library);
+                    } else if (!library.containsKey("dependency")) {
+                        library.put("dependency", dependency);
+                    }
+
+                    List<String> roots = getManagedRoots(library);
+                    if (!roots.contains(dependency)) roots.add(dependency);
+                    library.put("composeRoots", roots);
+                }
+            }
+
+            libraries.removeIf(library -> {
+                Object name = library.get("name");
+                return name instanceof String && staleComposeLibraries.contains(name)
+                        && getManagedRoots(library).isEmpty();
+            });
+            rewriteLocalLibFile(scId, new Gson().toJson(libraries));
+            postUpdate(null);
+        } catch (Exception error) {
+            postUpdate(error);
+        }
+    }
+
+    private List<String> getManagedRoots(Map<String, Object> library) {
+        List<String> result = new ArrayList<>();
+        Object roots = library.get("composeRoots");
+        if (roots instanceof List) {
+            for (Object root : (List<?>) roots) {
+                if (root instanceof String && isManagedDependency((String) root)) {
+                    result.add((String) root);
+                }
+            }
+        }
+
+        Object dependency = library.get("dependency");
+        if (result.isEmpty() && dependency instanceof String
+                && isManagedDependency((String) dependency)) {
+            result.add((String) dependency);
+        }
+        return result;
+    }
+
+    private boolean isManagedDependency(String dependency) {
+        return Arrays.asList(DEPENDENCIES).contains(dependency)
+                || Arrays.asList(LEGACY_DEPENDENCIES).contains(dependency);
+    }
+
+    private void postUpdate(Exception error) {
+        mainHandler.post(() -> {
+            if (!canUpdateUi()) return;
+
+            setSwitchesEnabled(true);
+            refreshSwitches();
+            if (error == null) {
+                Toast.makeText(this, "Jetpack Compose libraries updated", Toast.LENGTH_SHORT).show();
+            } else {
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                        .setTitle("Jetpack Compose")
+                        .setMessage(error.getMessage() == null ? error.toString() : error.getMessage())
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show();
             }
         });
     }
 
-    private void setSwitchesEnabled(boolean enabled) {
-        binding.composeRuntime.setEnabled(enabled && !systemLibraryManager);
-        binding.composeUi.setEnabled(enabled && !systemLibraryManager);
-        binding.composeFoundation.setEnabled(enabled && !systemLibraryManager);
-        binding.composeMaterial.setEnabled(enabled && !systemLibraryManager);
+    private boolean canUpdateUi() {
+        return !destroyed && binding != null && !isFinishing() && !isDestroyed();
     }
 
+    private void setSwitchesEnabled(boolean enabled) {
+        if (!canUpdateUi()) return;
+        for (MaterialSwitch materialSwitch : getSwitches()) {
+            materialSwitch.setEnabled(enabled && !systemLibraryManager);
+        }
+    }
 }

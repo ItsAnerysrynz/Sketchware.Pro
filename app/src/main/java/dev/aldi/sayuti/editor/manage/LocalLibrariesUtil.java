@@ -43,7 +43,9 @@ public class LocalLibrariesUtil {
             writeFile(localLibFile.getAbsolutePath(), "[]");
             return new ArrayList<>();
         }
-        return new Gson().fromJson(fileContent, Helper.TYPE_MAP_LIST);
+        ArrayList<HashMap<String, Object>> libraries =
+                new Gson().fromJson(fileContent, Helper.TYPE_MAP_LIST);
+        return libraries == null ? new ArrayList<>() : libraries;
     }
 
     public static void deleteSelectedLocalLibraries(String scId, List<LocalLibrary> localLibraries, ArrayList<HashMap<String, Object>> projectUsedLibs) {

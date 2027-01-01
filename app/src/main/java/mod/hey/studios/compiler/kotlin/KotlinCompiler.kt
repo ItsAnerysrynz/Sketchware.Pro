@@ -52,6 +52,7 @@ class KotlinCompiler(
             noJdk = true
             noReflect = true
             noStdlib = true
+            jvmTarget = "11"
 
             classpath = builder.getClasspath()
             kotlinHome = mKotlinHome.absolutePath

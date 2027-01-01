@@ -28,14 +28,18 @@ import java.util.zip.ZipFile
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
-class DependencyResolver(
+class DependencyResolver @JvmOverloads constructor(
     private val groupId: String,
     private val artifactId: String,
     private val version: String,
     private val skipDependencies: Boolean,
     private val buildSettings: BuildSettings,
     /** The consuming project's minSdkVersion; drives D8 desugaring of library bytecode. */
-    private val minApiLevel: Int = 21
+    private val minApiLevel: Int = 21,
+    private val projectClasspath: String = buildSettings.getValue(
+        BuildSettings.SETTING_CLASSPATH,
+        ""
+    )
 ) {
     companion object {
         private const val GOOGLE_MAVEN_URL = "https://dl.google.com/dl/android/maven2"
@@ -144,6 +148,24 @@ class DependencyResolver(
         val assetName = "jetpack-compose-libraries.zip"
         val rows = mutableListOf<List<String>>()
         val artifacts = mutableListOf<List<String>>()
+        val classpathEntries = projectClasspath.split(File.pathSeparator)
+            .filter { it.isNotBlank() }
+        val builtInLibraryNames = classpathEntries
+            .asSequence()
+            .filter {
+                it.startsWith(BuiltInLibraries.EXTRACTED_BUILT_IN_LIBRARIES_PATH.absolutePath + File.separator)
+                        && File(it).isFile
+            }
+            .mapNotNull { File(it).parentFile?.name }
+            .toSet()
+        val existingLocalLibraryNames = classpathEntries
+            .asSequence()
+            .filter {
+                it.contains("/libs/local_libs/")
+                        && File(File(it).parentFile, "classes.dex").isFile
+            }
+            .mapNotNull { File(it).parentFile?.name }
+            .toSet()
         SketchApplication.getContext().assets.open(assetName).use { asset ->
             java.util.zip.ZipInputStream(asset).use { zip ->
                 var entry = zip.nextEntry
@@ -181,6 +203,11 @@ class DependencyResolver(
                 val version = row[3]
                 val extension = row[4]
                 val entryName = row[5]
+                if ("$artifactId-$version" in builtInLibraryNames
+                    || "$artifactId-v$version-api$minApiLevel" in existingLocalLibraryNames) {
+                    continue
+                }
+
                 val directory = File(downloadRoot, "$artifactId-v$version-api$minApiLevel")
                 val jar = File(directory, "classes.jar")
                 if (!directory.exists() && !directory.mkdirs()) {
@@ -223,12 +250,19 @@ class DependencyResolver(
             ))
         )
         val allJars = artifacts.map { Paths.get(it[3]) }.filter { Files.isRegularFile(it) }
-        val projectClasspath = buildSettings.getValue(BuildSettings.SETTING_CLASSPATH, "")
-            .split(":").filter { it.isNotBlank() }.map { Paths.get(it) }
+        val projectClasspathFiles = projectClasspath.split(File.pathSeparator)
+            .filter { it.isNotBlank() }
+            .map { Paths.get(it) }
+            .filter {
+                Files.isRegularFile(it)
+                        && it.fileName.toString().endsWith(".jar")
+                        && it.fileName.toString() != "android.jar"
+                        && it.fileName.toString() != "core-lambda-stubs.jar"
+            }
         for (jar in allJars) {
             val dex = jar.parent.resolve("classes.dex")
             if (Files.notExists(dex) && hasClassEntries(jar)) {
-                compileJar(jar, allJars.filter { it != jar } + projectClasspath, libraryJars)
+                compileJar(jar, allJars.filter { it != jar } + projectClasspathFiles, libraryJars)
             }
         }
         return artifacts.map { "${it[0]}-v${it[1]}-api$minApiLevel" }.distinct()

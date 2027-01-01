@@ -148,6 +148,36 @@ configurations.configureEach { configuration ->
 
     configuration.resolutionStrategy.force "com.google.guava:guava:33.6.0-jre"
 
+    configuration.resolutionStrategy.eachDependency { details ->
+        if (details.requested.group in [
+                "androidx.compose.animation",
+                "androidx.compose.foundation",
+                "androidx.compose.material",
+                "androidx.compose.runtime",
+                "androidx.compose.ui"
+        ]) {
+            details.useVersion("1.9.0")
+        } else if (details.requested.group == "androidx.lifecycle") {
+            details.useVersion("2.6.2")
+        } else if (details.requested.group == "androidx.savedstate") {
+            details.useVersion("1.2.1")
+        } else if (details.requested.group == "androidx.annotation") {
+            details.useVersion("1.9.1")
+        } else if (details.requested.group == "androidx.core"
+                && details.requested.name in ["core", "core-ktx"]) {
+            details.useVersion("1.17.0")
+        } else if (details.requested.group == "org.jetbrains.kotlin"
+                && details.requested.name.startsWith("kotlin-stdlib")) {
+            details.useVersion("2.2.0")
+        } else if (details.requested.group == "org.jetbrains.kotlinx"
+                && details.requested.name.startsWith("kotlinx-coroutines")) {
+            details.useVersion("1.8.1")
+        } else if (details.requested.group == "org.jetbrains"
+                && details.requested.name == "annotations") {
+            details.useVersion("23.0.0")
+        }
+    }
+
     configuration.resolutionStrategy.capabilitiesResolution.withCapability("com.google.guava:guava") {
         def jre = candidates.find { it.variantName.startsWith("jre") }
         if (jre != null) {
@@ -187,13 +217,31 @@ configurations {
         canBeConsumed = false
         canBeResolved = true
     }
+
+    composeMaterial3Libraries {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+
+    composeMaterialIconsLibraries {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+
+    composeActivityLibraries {
+        canBeConsumed = false
+        canBeResolved = true
+    }
 }
 
 [
     configurations.composeRuntimeLibraries,
     configurations.composeUiLibraries,
     configurations.composeFoundationLibraries,
-    configurations.composeMaterialLibraries
+    configurations.composeMaterialLibraries,
+    configurations.composeMaterial3Libraries,
+    configurations.composeMaterialIconsLibraries,
+    configurations.composeActivityLibraries
 ].each { configuration ->
     configuration.attributes {
         attribute(
@@ -270,10 +318,13 @@ def prepareComposeCompilerPluginAssets = tasks.register(
 }
 
 def composeLibraryConfigurations = [
-    "androidx.compose.runtime:runtime:1.8.3": configurations.composeRuntimeLibraries,
-    "androidx.compose.ui:ui:1.8.3": configurations.composeUiLibraries,
-    "androidx.compose.foundation:foundation:1.8.3": configurations.composeFoundationLibraries,
-    "androidx.compose.material:material:1.8.3": configurations.composeMaterialLibraries
+    "androidx.compose.runtime:runtime:1.9.0": configurations.composeRuntimeLibraries,
+    "androidx.compose.ui:ui:1.9.0": configurations.composeUiLibraries,
+    "androidx.compose.foundation:foundation:1.9.0": configurations.composeFoundationLibraries,
+    "androidx.compose.material:material:1.9.0": configurations.composeMaterialLibraries,
+    "androidx.compose.material3:material3:1.4.0": configurations.composeMaterial3Libraries,
+    "androidx.compose.material:material-icons-core:1.9.0": configurations.composeMaterialIconsLibraries,
+    "androidx.activity:activity-compose:1.11.0": configurations.composeActivityLibraries
 ]
 
 ext.composeLibraryConfigurations = composeLibraryConfigurations
@@ -312,10 +363,10 @@ dependencies {
         "org.jetbrains.kotlin:kotlin-compiler-embeddable:${libs.versions.kotlincForSketchware.get()}"
     )
 
-    composeRuntimeLibraries("androidx.compose.runtime:runtime:1.8.3")
-    composeUiLibraries("androidx.compose.ui:ui:1.8.3")
-    composeFoundationLibraries("androidx.compose.foundation:foundation:1.8.3")
-    composeMaterialLibraries("androidx.compose.material:material:1.8.3")
+    composeRuntimeLibraries("androidx.compose.runtime:runtime:1.9.0")
+    composeUiLibraries("androidx.compose.ui:ui:1.9.0")
+    composeFoundationLibraries("androidx.compose.foundation:foundation:1.9.0")
+    composeMaterialLibraries("androidx.compose.material:material:1.9.0")
 
     implementation fileTree(dir: "libs", include: ["*.jar", "*.aar"])
 
