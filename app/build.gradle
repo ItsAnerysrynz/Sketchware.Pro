@@ -41,7 +41,7 @@ abstract class PrepareJetpackComposeLibraryAssets extends DefaultTask {
 
                 if (!(id instanceof ModuleComponentIdentifier)) return
 
-                def extension = resolved.file.name.substringAfterLast(".")
+                def extension = fileName.substring(fileName.lastIndexOf(".") + 1)
 
                 if (!(extension in ["aar", "jar"])) return
 
