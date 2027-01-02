@@ -44,12 +44,20 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
             "androidx.compose.material:material:1.8.3"
     };
 
+    private static final String[] COMPOSE_ARTIFACT_IDS = {
+            "runtime", "runtime-saveable", "ui", "ui-graphics", "ui-unit", "ui-text",
+            "ui-util", "ui-geometry", "ui-tooling", "ui-tooling-preview", "ui-test",
+            "foundation", "foundation-layout", "foundation-android", "material",
+            "material-ripple", "material3", "material-icons-core", "material-icons-extended",
+            "animation", "animation-core", "animation-graphics", "activity-compose"
+    };
+
     private static final String[] DEPENDENCIES = {
             "androidx.compose.runtime:runtime:1.8.3",
             "androidx.compose.ui:ui:1.8.3",
             "androidx.compose.foundation:foundation:1.8.3",
             "androidx.compose.material:material:1.8.3",
-            "androidx.compose.material3:material3:1.3.2",
+            "androidx.compose.material3:material3:1.4.0",
             "androidx.compose.material:material-icons-core:1.7.8",
             "androidx.compose.material:material-icons-extended:1.7.8",
             "androidx.activity:activity-compose:1.10.1",
@@ -229,6 +237,8 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
                     installedNames = resolver.installBundledDependency(dependency);
                 }
 
+                removeOutdatedComposeArtifacts(libraries, librariesByName, installedNames);
+
                 for (String name : installedNames) {
                     HashMap<String, Object> library = librariesByName.get(name);
                     if (library == null) {
@@ -313,6 +323,44 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
             throw new Exception("Material Icons Extended installation did not complete");
         }
         return installed.get();
+    }
+
+    private void removeOutdatedComposeArtifacts(
+            List<HashMap<String, Object>> libraries,
+            Map<String, HashMap<String, Object>> librariesByName,
+            List<String> installedNames) {
+        Set<String> installed = new HashSet<>(installedNames);
+        Set<String> artifactPrefixes = new HashSet<>();
+
+        for (String installedName : installedNames) {
+            for (String artifactId : COMPOSE_ARTIFACT_IDS) {
+                if (installedName.startsWith(artifactId + "-")) {
+                    artifactPrefixes.add(artifactId + "-");
+                }
+            }
+        }
+
+        if (artifactPrefixes.isEmpty()) return;
+
+        Set<String> outdatedNames = new HashSet<>();
+        for (HashMap<String, Object> library : libraries) {
+            Object value = library.get("name");
+            if (!(value instanceof String)) continue;
+            String name = (String) value;
+            if (installed.contains(name)) continue;
+
+            for (String prefix : artifactPrefixes) {
+                if (name.startsWith(prefix)) {
+                    outdatedNames.add(name);
+                    break;
+                }
+            }
+        }
+
+        if (!outdatedNames.isEmpty()) {
+            libraries.removeIf(library -> outdatedNames.contains(library.get("name")));
+            for (String name : outdatedNames) librariesByName.remove(name);
+        }
     }
 
     private List<String> getManagedRoots(Map<String, Object> library) {
