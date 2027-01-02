@@ -12,112 +12,126 @@
         app:navigationIcon="?attr/homeAsUpIndicator"
         app:title="@string/jetpack_compose_manager_title" />
 
-    <TextView
+    <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="20dp"
-        android:layout_marginTop="12dp"
-        android:layout_marginBottom="12dp"
-        android:text="@string/jetpack_compose_manager_description"
-        android:textAppearance="?attr/textAppearanceBodyMedium"
-        android:textColor="?attr/colorOnSurfaceVariant" />
-
-    <com.google.android.material.card.MaterialCardView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="16dp"
-        app:cardCornerRadius="16dp"
-        app:cardElevation="0dp"
-        app:strokeWidth="1dp">
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true"
+        android:clipToPadding="false">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="16dp">
+            android:paddingBottom="16dp">
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/compose_runtime"
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="64dp"
-                android:text="Compose Runtime" />
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="12dp"
+                android:layout_marginBottom="12dp"
+                android:text="@string/jetpack_compose_manager_description"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorOnSurfaceVariant" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/compose_ui"
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="64dp"
-                android:text="Compose UI" />
+                android:layout_marginHorizontal="16dp"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="1dp">
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/compose_foundation"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="64dp"
-                android:text="Compose Foundation" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="16dp">
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/compose_runtime"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="64dp"
+                        android:text="Compose Runtime" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/compose_material"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="64dp"
-                android:text="Compose Material" />
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/compose_material3"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="64dp"
-                android:text="Compose Material 3" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/compose_ui"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="64dp"
+                        android:text="Compose UI" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/compose_material_icons"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="64dp"
-                android:text="Compose Material Icons" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/compose_foundation"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="64dp"
+                        android:text="Compose Foundation" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/compose_material_icons_extended"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="64dp"
-                android:text="Compose Material Icons Extended" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/compose_material"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="64dp"
+                        android:text="Compose Material" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/compose_material3"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="64dp"
+                        android:text="Compose Material 3" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/compose_animation"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="64dp"
-                android:text="Compose Animation" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/compose_material_icons"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="64dp"
+                        android:text="Compose Material Icons" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/compose_runtime_saveable"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="64dp"
-                android:text="Compose Runtime Saveable" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/compose_material_icons_extended"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="64dp"
+                        android:text="Compose Material Icons Extended" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/compose_ui_tooling_preview"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="64dp"
-                android:text="Compose UI Tooling Preview" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/compose_animation"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="64dp"
+                        android:text="Compose Animation" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/compose_material_ripple"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="64dp"
-                android:text="Compose Material Ripple" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/compose_runtime_saveable"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="64dp"
+                        android:text="Compose Runtime Saveable" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/compose_activity"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="64dp"
-                android:text="Compose Activity" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/compose_ui_tooling_preview"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="64dp"
+                        android:text="Compose UI Tooling Preview" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/compose_material_ripple"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="64dp"
+                        android:text="Compose Material Ripple" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/compose_activity"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="64dp"
+                        android:text="Compose Activity" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
+    </androidx.core.widget.NestedScrollView>
 </LinearLayout>

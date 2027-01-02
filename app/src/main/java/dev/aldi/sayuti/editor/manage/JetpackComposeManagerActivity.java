@@ -49,6 +49,7 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
             "ui-util", "ui-geometry", "ui-tooling", "ui-tooling-preview", "ui-test",
             "foundation", "foundation-layout", "foundation-android", "material",
             "material-ripple", "material3", "material-icons-core", "material-icons-extended",
+            "material-icons-extended-android", "runtime-annotation-jvm",
             "animation", "animation-core", "animation-graphics", "activity-compose"
     };
 
@@ -57,9 +58,9 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
             "androidx.compose.ui:ui:1.8.3",
             "androidx.compose.foundation:foundation:1.8.3",
             "androidx.compose.material:material:1.8.3",
-            "androidx.compose.material3:material3:1.4.0",
+            "androidx.compose.material3:material3:1.3.2",
             "androidx.compose.material:material-icons-core:1.7.8",
-            "androidx.compose.material:material-icons-extended:1.7.8",
+            "androidx.compose.material:material-icons-extended-android:1.7.8",
             "androidx.activity:activity-compose:1.10.1",
             "androidx.compose.animation:animation:1.8.3",
             "androidx.compose.runtime:runtime-saveable:1.8.3",
@@ -231,7 +232,7 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
                 );
 
                 List<String> installedNames;
-                if (dependency.equals("androidx.compose.material:material-icons-extended:1.7.8")) {
+                if (dependency.equals("androidx.compose.material:material-icons-extended-android:1.7.8")) {
                     installedNames = installOnlineDependency(resolver);
                 } else {
                     installedNames = resolver.installBundledDependency(dependency);
@@ -263,6 +264,7 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
                 return staleStub || staleComposeLibraries.contains(name)
                         && getManagedRoots(library).isEmpty();
             });
+            removeOlderComposeArtifactVersions(libraries);
             rewriteLocalLibFile(scId, new Gson().toJson(libraries));
             postUpdate(null);
         } catch (Exception error) {
@@ -278,6 +280,12 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
             @Override
             public void onTaskCompleted(List<String> artifacts) {
                 installed.set(artifacts);
+            }
+
+            @Override
+            public void onArtifactNotFound(org.cosmic.ide.dependency.resolver.api.Artifact artifact) {
+                failure.compareAndSet(null, new Exception(
+                        "Artifact not found: " + artifact.getArtifactId()));
             }
 
             @Override
@@ -360,6 +368,69 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
         if (!outdatedNames.isEmpty()) {
             libraries.removeIf(library -> outdatedNames.contains(library.get("name")));
             for (String name : outdatedNames) librariesByName.remove(name);
+        }
+    }
+
+
+    private void removeOlderComposeArtifactVersions(List<HashMap<String, Object>> libraries) {
+        Map<String, String> latestVersions = new HashMap<>();
+        for (HashMap<String, Object> library : libraries) {
+            Object value = library.get("name");
+            if (!(value instanceof String)) continue;
+            String name = (String) value;
+            for (String artifactId : COMPOSE_ARTIFACT_IDS) {
+                String prefix = artifactId + "-v";
+                if (!name.startsWith(prefix)) continue;
+                int versionEnd = name.indexOf("-api", prefix.length());
+                if (versionEnd < 0) continue;
+                String version = name.substring(prefix.length(), versionEnd);
+                String current = latestVersions.get(artifactId);
+                if (current == null || compareVersions(version, current) > 0) {
+                    latestVersions.put(artifactId, version);
+                }
+                break;
+            }
+        }
+
+        libraries.removeIf(library -> {
+            Object value = library.get("name");
+            if (!(value instanceof String)) return false;
+            String name = (String) value;
+            if (name.startsWith("runtime-annotation-jvm-v")) return true;
+
+            for (String artifactId : COMPOSE_ARTIFACT_IDS) {
+                String prefix = artifactId + "-v";
+                if (!name.startsWith(prefix)) continue;
+                int versionEnd = name.indexOf("-api", prefix.length());
+                if (versionEnd < 0) return false;
+                String version = name.substring(prefix.length(), versionEnd);
+                String latest = latestVersions.get(artifactId);
+                return latest != null && compareVersions(version, latest) < 0;
+            }
+            return false;
+        });
+    }
+
+    private int compareVersions(String first, String second) {
+        String[] firstParts = first.split("[.-]");
+        String[] secondParts = second.split("[.-]");
+        int count = Math.max(firstParts.length, secondParts.length);
+        for (int i = 0; i < count; i++) {
+            int firstValue = i < firstParts.length ? leadingVersionNumber(firstParts[i]) : 0;
+            int secondValue = i < secondParts.length ? leadingVersionNumber(secondParts[i]) : 0;
+            if (firstValue != secondValue) return Integer.compare(firstValue, secondValue);
+        }
+        return 0;
+    }
+
+    private int leadingVersionNumber(String value) {
+        int end = 0;
+        while (end < value.length() && Character.isDigit(value.charAt(end))) end++;
+        if (end == 0) return 0;
+        try {
+            return Integer.parseInt(value.substring(0, end));
+        } catch (NumberFormatException ignored) {
+            return 0;
         }
     }
 

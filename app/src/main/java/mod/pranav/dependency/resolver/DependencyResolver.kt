@@ -190,11 +190,21 @@ class DependencyResolver @JvmOverloads constructor(
             throw IOException("Unable to create local library directory: $downloadRoot")
         }
 
-        val assetFile = File(SketchApplication.getContext().cacheDir, assetName)
-        if (!assetFile.isFile || assetFile.length() == 0L) {
-            SketchApplication.getContext().assets.open(assetName).use { input ->
-                assetFile.outputStream().use { output -> input.copyTo(output) }
+        val context = SketchApplication.getContext()
+        val assetFile = File(context.cacheDir, assetName)
+        val installedApkTimestamp = File(context.applicationInfo.sourceDir).lastModified()
+        if (!assetFile.isFile || assetFile.length() == 0L
+            || assetFile.lastModified() != installedApkTimestamp) {
+            val temporaryAssetFile = File(context.cacheDir, "$assetName.tmp")
+            context.assets.open(assetName).use { input ->
+                temporaryAssetFile.outputStream().use { output -> input.copyTo(output) }
             }
+            Files.move(
+                temporaryAssetFile.toPath(),
+                assetFile.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING
+            )
+            assetFile.setLastModified(installedApkTimestamp)
         }
 
         java.util.zip.ZipFile(assetFile).use { bundle ->
