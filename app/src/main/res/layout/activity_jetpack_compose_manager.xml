@@ -78,6 +78,41 @@
                 android:text="Compose Material Icons" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/compose_material_icons_extended"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="64dp"
+                android:text="Compose Material Icons Extended" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/compose_animation"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="64dp"
+                android:text="Compose Animation" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/compose_runtime_saveable"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="64dp"
+                android:text="Compose Runtime Saveable" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/compose_ui_tooling_preview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="64dp"
+                android:text="Compose UI Tooling Preview" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/compose_material_ripple"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="64dp"
+                android:text="Compose Material Ripple" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/compose_activity"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

@@ -46,6 +46,10 @@ abstract class PrepareJetpackComposeLibraryAssets extends DefaultTask {
                     return
                 }
 
+                if (id.module.toLowerCase().endsWith("-jvmstubs")) {
+                    return
+                }
+
                 def fileName = resolved.file.name
                 def extension = fileName.lastIndexOf(".") >= 0
                     ? fileName.substring(fileName.lastIndexOf(".") + 1).toLowerCase()
@@ -261,6 +265,26 @@ configurations {
         canBeConsumed = false
         canBeResolved = true
     }
+
+    composeAnimationLibraries {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+
+    composeRuntimeSaveableLibraries {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+
+    composeUiToolingPreviewLibraries {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+
+    composeMaterialRippleLibraries {
+        canBeConsumed = false
+        canBeResolved = true
+    }
 }
 
 [
@@ -270,7 +294,11 @@ configurations {
     configurations.composeMaterialLibraries,
     configurations.composeMaterial3Libraries,
     configurations.composeMaterialIconsLibraries,
-    configurations.composeActivityLibraries
+    configurations.composeActivityLibraries,
+    configurations.composeAnimationLibraries,
+    configurations.composeRuntimeSaveableLibraries,
+    configurations.composeUiToolingPreviewLibraries,
+    configurations.composeMaterialRippleLibraries
 ].each { configuration ->
     configuration.attributes {
         attribute(
@@ -373,14 +401,26 @@ def composeLibraryConfigurations = [
     "androidx.compose.material:material:1.8.3":
         configurations.composeMaterialLibraries,
 
-    "androidx.compose.material3:material3:1.4.0":
+    "androidx.compose.material3:material3:1.3.2":
         configurations.composeMaterial3Libraries,
 
     "androidx.compose.material:material-icons-core:1.7.8":
         configurations.composeMaterialIconsLibraries,
 
     "androidx.activity:activity-compose:1.10.1":
-        configurations.composeActivityLibraries
+        configurations.composeActivityLibraries,
+
+    "androidx.compose.animation:animation:1.8.3":
+        configurations.composeAnimationLibraries,
+
+    "androidx.compose.runtime:runtime-saveable:1.8.3":
+        configurations.composeRuntimeSaveableLibraries,
+
+    "androidx.compose.ui:ui-tooling-preview:1.8.3":
+        configurations.composeUiToolingPreviewLibraries,
+
+    "androidx.compose.material:material-ripple:1.8.3":
+        configurations.composeMaterialRippleLibraries
 ]
 
 ext.composeLibraryConfigurations = composeLibraryConfigurations
@@ -438,15 +478,32 @@ dependencies {
     )
 
     composeMaterial3Libraries(
-        "androidx.compose.material3:material3:1.4.0"
+        "androidx.compose.material3:material3:1.3.2"
     )
 
     composeMaterialIconsLibraries(
-        "androidx.compose.material:material-icons-core:1.7.8"
+        "androidx.compose.material:material-icons-core:1.7.8",
+        "androidx.compose.material:material-icons-extended:1.7.8"
     )
 
     composeActivityLibraries(
-        "androidx.activity:activity-compose:1.11.0"
+        "androidx.activity:activity-compose:1.10.1"
+    )
+
+    composeAnimationLibraries(
+        "androidx.compose.animation:animation:1.8.3"
+    )
+
+    composeRuntimeSaveableLibraries(
+        "androidx.compose.runtime:runtime-saveable:1.8.3"
+    )
+
+    composeUiToolingPreviewLibraries(
+        "androidx.compose.ui:ui-tooling-preview:1.8.3"
+    )
+
+    composeMaterialRippleLibraries(
+        "androidx.compose.material:material-ripple:1.8.3"
     )
 
     implementation fileTree(

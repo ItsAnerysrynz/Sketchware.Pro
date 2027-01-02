@@ -4,6 +4,7 @@ import static dev.aldi.sayuti.editor.manage.LocalLibrariesUtil.createLibraryMap;
 import static dev.aldi.sayuti.editor.manage.LocalLibrariesUtil.getLocalLibraries;
 import static dev.aldi.sayuti.editor.manage.LocalLibrariesUtil.rewriteLocalLibFile;
 
+import android.app.ProgressDialog;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -27,6 +28,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicReference;
 
 import mod.hey.studios.build.BuildSettings;
 import mod.jbk.build.BuiltInLibraries;
@@ -47,9 +49,14 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
             "androidx.compose.ui:ui:1.8.3",
             "androidx.compose.foundation:foundation:1.8.3",
             "androidx.compose.material:material:1.8.3",
-            "androidx.compose.material3:material3:1.4.0",
+            "androidx.compose.material3:material3:1.3.2",
             "androidx.compose.material:material-icons-core:1.7.8",
-            "androidx.activity:activity-compose:1.10.1"
+            "androidx.compose.material:material-icons-extended:1.7.8",
+            "androidx.activity:activity-compose:1.10.1",
+            "androidx.compose.animation:animation:1.8.3",
+            "androidx.compose.runtime:runtime-saveable:1.8.3",
+            "androidx.compose.ui:ui-tooling-preview:1.8.3",
+            "androidx.compose.material:material-ripple:1.8.3"
     };
 
     private ActivityJetpackComposeManagerBinding binding;
@@ -59,6 +66,7 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
     private volatile boolean destroyed;
     private final ExecutorService installExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private ProgressDialog progressDialog;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -96,6 +104,8 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
         destroyed = true;
         mainHandler.removeCallbacksAndMessages(null);
         installExecutor.shutdownNow();
+        if (progressDialog != null && progressDialog.isShowing()) progressDialog.dismiss();
+        progressDialog = null;
         binding = null;
         super.onDestroy();
     }
@@ -108,7 +118,12 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
                 binding.composeMaterial,
                 binding.composeMaterial3,
                 binding.composeMaterialIcons,
-                binding.composeActivity
+                binding.composeMaterialIconsExtended,
+                binding.composeActivity,
+                binding.composeAnimation,
+                binding.composeRuntimeSaveable,
+                binding.composeUiToolingPreview,
+                binding.composeMaterialRipple
         };
     }
 
@@ -146,6 +161,7 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
             if (switches[i].isChecked()) requested.add(DEPENDENCIES[i]);
         }
         setSwitchesEnabled(false);
+        showProgress("Preparing Jetpack Compose libraries...");
 
         try {
             installExecutor.execute(() -> updateLibraries(requested));
@@ -156,6 +172,7 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
 
     private void updateLibraries(List<String> requested) {
         try {
+            postProgress("Preparing compiler assets...");
             BuiltInLibraries.extractCompileAssets();
             yq workspace = new yq(getApplicationContext(), scId);
             ProjectBuilder projectBuilder = new ProjectBuilder(getApplicationContext(), workspace);
@@ -192,6 +209,7 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
 
             for (String dependency : requested) {
                 if (Boolean.TRUE.equals(installedRoots.get(dependency))) continue;
+                postProgress("Installing " + dependency.substring(dependency.indexOf(':') + 1, dependency.lastIndexOf(':')) + "...");
 
                 String[] coordinate = dependency.split(":");
                 DependencyResolver resolver = new DependencyResolver(
@@ -204,7 +222,14 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
                         projectClasspath
                 );
 
-                for (String name : resolver.installBundledDependency(dependency)) {
+                List<String> installedNames;
+                if (dependency.equals("androidx.compose.material:material-icons-extended:1.7.8")) {
+                    installedNames = installOnlineDependency(resolver);
+                } else {
+                    installedNames = resolver.installBundledDependency(dependency);
+                }
+
+                for (String name : installedNames) {
                     HashMap<String, Object> library = librariesByName.get(name);
                     if (library == null) {
                         library = createLibraryMap(name, dependency);
@@ -222,7 +247,10 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
 
             libraries.removeIf(library -> {
                 Object name = library.get("name");
-                return name instanceof String && staleComposeLibraries.contains(name)
+                if (!(name instanceof String)) return false;
+                String libraryName = ((String) name).toLowerCase();
+                boolean staleStub = libraryName.endsWith("-jvmstubs");
+                return staleStub || staleComposeLibraries.contains(name)
                         && getManagedRoots(library).isEmpty();
             });
             rewriteLocalLibFile(scId, new Gson().toJson(libraries));
@@ -230,6 +258,61 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
         } catch (Exception error) {
             postUpdate(error);
         }
+    }
+
+
+    private List<String> installOnlineDependency(DependencyResolver resolver) throws Exception {
+        AtomicReference<List<String>> installed = new AtomicReference<>();
+        AtomicReference<Exception> failure = new AtomicReference<>();
+        resolver.resolveDependency(new DependencyResolver.DependencyResolverCallback() {
+            @Override
+            public void onTaskCompleted(List<String> artifacts) {
+                installed.set(artifacts);
+            }
+
+            @Override
+            public void onResolutionError(Exception error) {
+                failure.compareAndSet(null, error);
+            }
+
+            @Override
+            public void onDownloadError(org.cosmic.ide.dependency.resolver.api.Artifact artifact,
+                                        Throwable error) {
+                failure.compareAndSet(null, new Exception(
+                        "Failed to download " + artifact.getArtifactId(), error));
+            }
+
+            @Override
+            public void dexingFailed(org.cosmic.ide.dependency.resolver.api.Artifact artifact,
+                                     Exception error) {
+                failure.compareAndSet(null, new Exception(
+                        "Failed to process " + artifact.getArtifactId(), error));
+            }
+
+            @Override
+            public void invalidPackaging(org.cosmic.ide.dependency.resolver.api.Artifact artifact) {
+                failure.compareAndSet(null, new Exception(
+                        "Unsupported packaging for " + artifact.getArtifactId()));
+            }
+
+            @Override
+            public void onVersionNotFound(org.cosmic.ide.dependency.resolver.api.Artifact artifact) {
+                failure.compareAndSet(null, new Exception(
+                        "Version not found for " + artifact.getArtifactId()));
+            }
+
+            @Override
+            public void onDependenciesNotFound(org.cosmic.ide.dependency.resolver.api.Artifact artifact) {
+                failure.compareAndSet(null, new Exception(
+                        "Dependencies not found for " + artifact.getArtifactId()));
+            }
+        });
+
+        if (failure.get() != null) throw failure.get();
+        if (installed.get() == null || installed.get().isEmpty()) {
+            throw new Exception("Material Icons Extended installation did not complete");
+        }
+        return installed.get();
     }
 
     private List<String> getManagedRoots(Map<String, Object> library) {
@@ -256,10 +339,27 @@ public class JetpackComposeManagerActivity extends BaseAppCompatActivity {
                 || Arrays.asList(LEGACY_DEPENDENCIES).contains(dependency);
     }
 
+    private void showProgress(String message) {
+        if (!canUpdateUi()) return;
+        progressDialog = new ProgressDialog(this);
+        progressDialog.setTitle("Jetpack Compose");
+        progressDialog.setMessage(message);
+        progressDialog.setIndeterminate(true);
+        progressDialog.setCancelable(false);
+        progressDialog.show();
+    }
+
+    private void postProgress(String message) {
+        mainHandler.post(() -> {
+            if (canUpdateUi() && progressDialog != null) progressDialog.setMessage(message);
+        });
+    }
+
     private void postUpdate(Exception error) {
         mainHandler.post(() -> {
             if (!canUpdateUi()) return;
-
+            if (progressDialog != null && progressDialog.isShowing()) progressDialog.dismiss();
+            progressDialog = null;
             setSwitchesEnabled(true);
             refreshSwitches();
             if (error == null) {
