@@ -50,7 +50,7 @@ public class KotlinCompilerBridge {
     public static void prepareComposeCompilerPlugin(yq workspace) throws IOException {
         File plugin = new File(workspace.binDirectoryPath, "compose-compiler-plugin.jar");
         File marker = new File(workspace.binDirectoryPath, "compose-compiler-plugin.version");
-        final String pluginVersion = "2.3.21-intellij-psi-2";
+        final String pluginVersion = "2.4.0-intellij-psi-1";
         if (hasDexPayload(plugin) && hasRequiredPsiClass(plugin)
                 && marker.isFile() && pluginVersion.equals(readText(marker))) {
             return;
